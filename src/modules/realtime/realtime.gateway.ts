@@ -63,6 +63,12 @@ export class RealTimeGateWay {
         firstName: user?.firstName,
         lastName: user?.lastName,
       };
+      const userId = socket.userId;
+      const room = `user:${userId}`;
+      const sockets = await io.in(room).fetchSockets();
+      // more than 1 means they already have another tab connected
+      if (sockets.length === 1) io.emit("user_online", { userId });
+
       socket.emit("user_name", userName);
     });
     return io;

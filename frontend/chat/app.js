@@ -58,6 +58,26 @@ const typingUsers = new Map();
 const typingTimers = new Map();
 let typingTimeout = null;
 let isTyping = false;
+const presence = new Map();
+
+function renderPresenceStatus() {
+  const subtitle = $("#chat-subtitle");
+  const online = presence.get(selectedId);
+  subtitle.textContent = demo
+    ? "Demo conversation"
+    : selectedType === "group"
+      ? "Group chat"
+      : online === undefined ? "Conversation" : online ? "Online" : "Offline";
+}
+
+function updatePresence(userId, online) {
+  presence.set(String(userId), online);
+  renderFriends();
+  if (selectedType === "user" && selectedId === String(userId)) {
+    clearTimeout(typingTimeout);
+    renderPresenceStatus();
+  }
+}
 
 async function displayAvatar(element, image, initials, base = session?.base) {
   element.replaceChildren(document.createTextNode(initials || "?"));
@@ -238,21 +258,22 @@ function connectSocket() {
     });
   });
 
-  let userFirstName = "";
-  let userLastName = "";
-  socket.on("user_name", (data) => {
-    userFirstName = data.firstName;
-    userLastName = data.lastName;
-  });
   socket.on("user_typing", ({ userId, firstName }) => {
     if (selectedType !== "user" || selectedId !== String(userId)) return;
     $("#chat-subtitle").textContent = "typing…";
     clearTimeout(typingTimeout);
     typingTimeout = setTimeout(() => {
       if (selectedType === "user" && selectedId === String(userId)) {
-        $("#chat-subtitle").textContent = "";
+        renderPresenceStatus();
       }
     }, 1500);
+  });
+  socket.on("user_online", ({ userId }) => {
+    updatePresence(userId, true);
+  });
+
+  socket.on("user_offline", ({ userId }) => {
+    updatePresence(userId, false);
   });
   socket.on("group:user_typing", ({ groupId, firstName }) => {
     if (selectedType !== "group" || selectedId !== String(groupId)) return;
@@ -262,7 +283,7 @@ function connectSocket() {
     clearTimeout(typingTimeout);
     typingTimeout = setTimeout(() => {
       if (selectedType === "group" && selectedId === String(groupId)) {
-        $("#chat-subtitle").textContent = "";
+        renderPresenceStatus();
       }
     }, 1500);
   });
@@ -272,7 +293,9 @@ function connectSocket() {
     typingTimers.forEach(clearTimeout);
     typingTimers.clear();
     clearTimeout(typingTimeout);
-    $("#chat-subtitle").textContent = "";
+    presence.clear();
+    renderFriends();
+    renderPresenceStatus();
   });
   socket.on("connect_error", () => {
     $("#profile-status").textContent = "Connection error";
@@ -478,6 +501,13 @@ function renderChatRow(friend) {
   details.className = "friend-text";
   const name = document.createElement("strong");
   name.textContent = friend.name;
+  if (!demo && friend.type === "user" && presence.has(friend.id)) {
+    const status = document.createElement("span");
+    const online = presence.get(friend.id);
+    status.className = `presence-label ${online ? "online" : "offline"}`;
+    status.textContent = online ? "Online" : "Offline";
+    name.append(status);
+  }
   const preview = document.createElement("small");
   const last = friend.messages.at(-1);
   preview.textContent = last
@@ -506,11 +536,8 @@ function selectFriend(id, type = "user") {
   $("#conversation").classList.remove("hidden");
   $("#app-view").classList.add("chat-open");
   $("#chat-title").textContent = friend.name;
-  $("#chat-subtitle").textContent = demo
-    ? "Demo conversation"
-    : type === "group"
-      ? "Group chat"
-      : "Conversation";
+  clearTimeout(typingTimeout);
+  renderPresenceStatus();
   displayAvatar($("#chat-avatar"), friend.image, friend.initials);
   $("#chat-avatar").style.background = friend.color;
   $("#chat-notice").textContent = demo

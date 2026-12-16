@@ -26,7 +26,14 @@ export class ChatGateway {
 
   disconnectEvent(socket: ISocket, io: Server) {
     socket.on("disconnect", async (data) => {
-      const userId = socket.user!._id.toString() as string;
+      try {
+        const userId = socket.user!._id.toString() as string;
+        const room = `user:${userId}`;
+        const sockets = await io.in(room).fetchSockets();
+        if (sockets.length === 0) io.emit("user_offline", { userId });
+      } catch (e) {
+        console.error("Could not update presence:", e);
+      }
     });
   }
 }

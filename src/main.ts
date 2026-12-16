@@ -14,7 +14,8 @@ import { pipeline } from "stream";
 import { promisify } from "util";
 import { schema } from "./gql/schema.gql.js";
 import { realTimeGateWay } from "./modules/realtime/realtime.gateway.js";
-import type { Types } from "mongoose";
+import { tokenService } from "./common/utils/token.service.js";
+import { GraphQLError } from "graphql";
 
 // convert any function into async function
 const s3Get = promisify(pipeline);
@@ -36,8 +37,15 @@ app.use(
     schema,
     // its value must be an object
     // this used to return the req
-    context: (req) => {
-      return { req };
+    context: async (req) => {
+      const user = await tokenService.GQLAuth(req.raw);
+      if (!user)
+        throw new GraphQLError("Authentication required", {
+          extensions: {
+            code: "UNAUTHENTICATED",
+          },
+        });
+      return { user };
     },
   }),
 );
