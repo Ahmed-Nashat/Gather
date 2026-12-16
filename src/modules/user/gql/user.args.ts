@@ -1,5 +1,6 @@
 import {
   GraphQLID,
+  GraphQLInputObjectType,
   GraphQLNonNull,
   GraphQLObjectType,
   GraphQLString,
@@ -11,8 +12,8 @@ export const getUserByIdArgs = {
   },
 };
 
-const updateUserProfileInput = new GraphQLObjectType({
-  name: "updateUserProfileInput ",
+const updateUserProfileInput = new GraphQLInputObjectType({
+  name: "UpdateUserProfileInput",
   fields: {
     image: { type: GraphQLString },
     firstName: { type: GraphQLString },
@@ -22,7 +23,6 @@ const updateUserProfileInput = new GraphQLObjectType({
     phoneNumber: { type: GraphQLString },
   },
 });
-
 export const updateUserProfileArgs = {
   input: {
     type: new GraphQLNonNull(updateUserProfileInput),

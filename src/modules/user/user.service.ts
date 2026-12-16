@@ -182,6 +182,7 @@ class UserService {
       image?: string;
     };
   }): Promise<IUser | null> {
+    let updatedUser;
     const account = await this.userRepo.findOne({
       filter: {
         _id: user._id,
@@ -208,14 +209,12 @@ class UserService {
     );
 
     // update account privacy
-    const updatedUser = await this.userRepo.findOneAndUpdate({
+    updatedUser = await this.userRepo.findOneAndUpdate({
       filter: {
         _id: user!._id,
       },
       update: {
-        $set: {
-          updateData,
-        },
+        $set: updateData,
       },
     });
 
@@ -259,6 +258,10 @@ class UserService {
           "following.$.status": enums.followStatusEnum.accepted,
         },
       },
+    });
+    
+    updatedUser = await this.userRepo.findById({
+      id: user._id,
     });
     return updatedUser;
   }
