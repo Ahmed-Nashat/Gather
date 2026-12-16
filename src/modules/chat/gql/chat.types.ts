@@ -12,7 +12,7 @@ const chatType = new GraphQLEnumType({
   name: "chatType",
   values: {
     chat: { value: chatTypeEnum.ovo },
-    grpup: { value: chatTypeEnum.group },
+    group: { value: chatTypeEnum.group },
   },
 });
 
