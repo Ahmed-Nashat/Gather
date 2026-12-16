@@ -1,7 +1,7 @@
-import { GraphQLID, GraphQLInt } from "graphql";
+import { GraphQLID, GraphQLInt, GraphQLNonNull } from "graphql";
 
 export const listPostsArgs = {
-  friendId: GraphQLID,
+  friendId: new GraphQLNonNull(GraphQLID),
   limit: {
     type: GraphQLInt,
   },
