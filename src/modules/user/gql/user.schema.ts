@@ -1,6 +1,7 @@
 import z from "zod";
 import { generalFeilds } from "../../../common/index.js";
 import type { languageEnum } from "../../../common/enum/language.enum.js";
+import { accountPrivacyEnum } from "../../../common/enum/account.privacy.enum.js";
 
 export const updateUserProfileSchema = (lang: languageEnum) =>
   z
@@ -11,6 +12,7 @@ export const updateUserProfileSchema = (lang: languageEnum) =>
       password: generalFeilds.password(lang).optional(),
       cPassword: generalFeilds.cPassword(lang).optional(),
       phoneNumber: generalFeilds.phoneNumber(lang),
+      accountPrivacy: z.enum(accountPrivacyEnum).optional(),
     })
     .superRefine((data, ctx) => {
       if (data.password !== data.cPassword) {

@@ -25,7 +25,7 @@ const GQLStatusEnum = new GraphQLEnumType({
     rejected: { value: enums.statusEnum.rejected },
   },
 });
-const GQLAccountPrivacyEnum = new GraphQLEnumType({
+export const GQLAccountPrivacyEnum = new GraphQLEnumType({
   name: "GQLAccountPrivacyEnum",
   values: {
     private: { value: enums.accountPrivacyEnum.private },

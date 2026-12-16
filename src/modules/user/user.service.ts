@@ -15,6 +15,7 @@ import {
 import { userModel, type HUser } from "../../database/index.js";
 import { hash } from "../../common/security/hashing.js";
 import { encrypting } from "../../common/security/encrypting.js";
+import { log } from "console";
 
 interface IGetFriendsRequestType {
   meta: {
@@ -27,7 +28,7 @@ interface IGetFriendsRequestType {
   data: IFreindsRequest[];
 }
 
-class UserService {
+export class UserService {
   private readonly userRepo: UserRepo;
   private readonly s3Service: services.S3Service;
   private readonly freindsRequestRepo: FreindsRequestRepo;
@@ -215,6 +216,7 @@ class UserService {
       },
       update: {
         $set: updateData,
+        credintialsChangedAt: new Date(),
       },
     });
 
@@ -259,7 +261,7 @@ class UserService {
         },
       },
     });
-    
+
     updatedUser = await this.userRepo.findById({
       id: user._id,
     });

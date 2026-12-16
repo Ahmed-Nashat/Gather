@@ -2,9 +2,9 @@ import {
   GraphQLID,
   GraphQLInputObjectType,
   GraphQLNonNull,
-  GraphQLObjectType,
   GraphQLString,
 } from "graphql";
+import { GQLAccountPrivacyEnum } from "./user.types.js";
 
 export const getUserByIdArgs = {
   id: {
@@ -15,6 +15,7 @@ export const getUserByIdArgs = {
 const updateUserProfileInput = new GraphQLInputObjectType({
   name: "UpdateUserProfileInput",
   fields: {
+    accountPrivacy: { type: GQLAccountPrivacyEnum },
     image: { type: GraphQLString },
     firstName: { type: GraphQLString },
     lastName: { type: GraphQLString },

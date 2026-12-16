@@ -1,6 +1,9 @@
-import { getUserByIdArgs } from "./user.args.js";
+import { getUserByIdArgs, updateUserProfileArgs } from "./user.args.js";
 import { type UserResolver, userResolver } from "./user.resolver.js";
-import { getUserByIdResponse } from "./user.types.js";
+import {
+  getUserByIdResponse,
+  updateUserProfileResponse,
+} from "./user.types.js";
 
 class UserGQLSchema {
   private readonly userResolver: UserResolver;
@@ -19,7 +22,13 @@ class UserGQLSchema {
   }
 
   userMutation() {
-    return {};
+    return {
+      updatedUserProfile: {
+        type: updateUserProfileResponse,
+        args: updateUserProfileArgs,
+        resolve: this.userResolver.updateUserProfile,
+      },
+    };
   }
 }
 
