@@ -198,6 +198,7 @@ export class ChatService {
       filter: {
         _id: new Types.ObjectId(groupId),
         participants: user._id,
+        type: chatTypeEnum.group,
       },
     });
     if (!group) throw new exceptions.NotFoundException("Group not found");

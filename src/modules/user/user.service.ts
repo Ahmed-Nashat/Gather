@@ -17,7 +17,7 @@ interface IGetFriendsRequestType {
   meta: {
     count: number;
     totalPages: number;
-    currenPage: number;
+    currentPage: number;
     hasNextPage: boolean;
     hasPreviousPage: boolean;
   };

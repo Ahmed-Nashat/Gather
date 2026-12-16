@@ -54,6 +54,10 @@ let groupsStatus = "loaded";
 let selectedType = "user";
 let friendsStatus = "loading";
 let chatRequest = 0;
+const typingUsers = new Map();
+const typingTimers = new Map();
+let typingTimeout = null;
+let isTyping = false;
 
 async function displayAvatar(element, image, initials, base = session?.base) {
   element.replaceChildren(document.createTextNode(initials || "?"));
@@ -229,9 +233,46 @@ function connectSocket() {
   socket = window.io(session.base, { auth: { token: session.token } });
   socket.on("connect", () => {
     $("#profile-status").textContent = "Connected";
+    groups.forEach((group) => {
+      socket.emit("join_room", { roomId: group.id });
+    });
+  });
+
+  let userFirstName = "";
+  let userLastName = "";
+  socket.on("user_name", (data) => {
+    userFirstName = data.firstName;
+    userLastName = data.lastName;
+  });
+  socket.on("user_typing", ({ userId, firstName }) => {
+    if (selectedType !== "user" || selectedId !== String(userId)) return;
+    $("#chat-subtitle").textContent = "typing…";
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+      if (selectedType === "user" && selectedId === String(userId)) {
+        $("#chat-subtitle").textContent = "";
+      }
+    }, 1500);
+  });
+  socket.on("group:user_typing", ({ groupId, firstName }) => {
+    if (selectedType !== "group" || selectedId !== String(groupId)) return;
+
+    $("#chat-subtitle").textContent = `${firstName} is typing…`;
+
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+      if (selectedType === "group" && selectedId === String(groupId)) {
+        $("#chat-subtitle").textContent = "";
+      }
+    }, 1500);
   });
   socket.on("disconnect", () => {
     $("#profile-status").textContent = "Disconnected";
+    typingUsers.clear();
+    typingTimers.forEach(clearTimeout);
+    typingTimers.clear();
+    clearTimeout(typingTimeout);
+    $("#chat-subtitle").textContent = "";
   });
   socket.on("connect_error", () => {
     $("#profile-status").textContent = "Connection error";
@@ -366,7 +407,7 @@ function loadDemo() {
 function showApp() {
   $("#login-view").classList.add("hidden");
   $("#app-view").classList.remove("hidden");
-  $("#profile-name").textContent = demo ? "Demo account" : session.email;
+  $("#profile-name").textContent = demo ? "Test account" : session.email;
   $("#profile-status").textContent = demo
     ? "Sample conversations"
     : "Signed in";
@@ -701,6 +742,27 @@ $("#toggle-password").addEventListener("click", (event) => {
     "aria-label",
     visible ? "Hide password" : "Show password",
   );
+});
+let lastTypingSentAt = 0;
+
+$("#message-input").addEventListener("input", () => {
+  if (
+    demo ||
+    !socket?.connected ||
+    !selectedId ||
+    !$("#message-input").value.trim()
+  )
+    return;
+
+  const now = Date.now();
+  if (now - lastTypingSentAt < 1000) return;
+
+  lastTypingSentAt = now;
+  if (selectedType === "group") {
+    socket.emit("group:typing", { groupId: selectedId });
+  } else {
+    socket.emit("typing", { sendTo: selectedId });
+  }
 });
 $("#search").addEventListener("input", renderFriends);
 $("#message-form").addEventListener("submit", sendmessage);

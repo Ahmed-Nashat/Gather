@@ -3,4 +3,5 @@ import type { HUser } from "../../database/index.js";
 
 export interface ISocket extends Socket {
   user?: HUser;
+  userId?: string;
 }

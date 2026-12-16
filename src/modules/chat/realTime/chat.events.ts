@@ -4,22 +4,51 @@ import {
   helloSchema,
   newGroupMessageSchema,
   newMessageSchema,
-} from "../chat.validation.js";
+  typingSchema,
+} from "../index.js";
 import { chatService, ChatService } from "../chat.service.js";
-import { exceptions, type ISocket } from "../../../common/index.js";
+import {
+  chatRepo,
+  exceptions,
+  userRepo,
+  type ChatRepo,
+  type ISocket,
+  type UserRepo,
+} from "../../../common/index.js";
 import type { HUser } from "../../../database/index.js";
 import {
   cacheService,
   type CacheService,
 } from "../../../common/services/cache.service.js";
 import { chatTypeEnum } from "../../../common/enum/chat.enum.js";
+import { Types } from "mongoose";
 
 export class ChatEvents {
   private readonly chatService: ChatService;
-  private readonly cacheService: CacheService;
+  private readonly chatRepo: ChatRepo;
+  private readonly userRepo: UserRepo;
+
   constructor() {
     this.chatService = chatService;
-    this.cacheService = cacheService;
+    this.chatRepo = chatRepo;
+    this.userRepo = userRepo;
+  }
+
+  private async validateGroupMembership(groupId: string, userId: string) {
+    if (!Types.ObjectId.isValid(groupId)) {
+      throw new exceptions.NotFoundException("Group not found");
+    }
+    const group = await this.chatRepo.findOne({
+      filter: {
+        _id: new Types.ObjectId(groupId),
+        participants: new Types.ObjectId(userId),
+        type: chatTypeEnum.group,
+      },
+    });
+    if (!group) {
+      throw new exceptions.NotFoundException("Group not found");
+    }
+    return group;
   }
 
   hello(socket: Socket, io: Server) {
@@ -41,19 +70,14 @@ export class ChatEvents {
 
   recieveMessage(socket: ISocket, io: Server) {
     socket.on("sendMessage", async (data) => {
-      const { sendTo, content } = socketValidator(newMessageSchema, data);
       try {
+        const { sendTo, content } = socketValidator(newMessageSchema, data);
         const message = await this.chatService.sendMessage({
           user: socket.user as HUser,
           sendTo,
           content,
         });
-        const sockets = await this.cacheService.getSockets({
-          userId: sendTo,
-        });
-        const mySockets = await this.cacheService.getSockets({
-          userId: socket.user!._id.toString(),
-        });
+
         const payload = {
           id: message._id.toString(),
           chatId: message.chatId.toString(),
@@ -62,10 +86,9 @@ export class ChatEvents {
           text: message.content,
           createdAt: message.createdAt,
         };
-        // for the reciever
-        socket.to(sockets).emit("newmessage", payload);
-        // for the sender
-        io.to(mySockets).emit("successmessage", payload);
+
+        socket.to(`user:${sendTo}`).emit("newmessage", payload);
+        io.to(`user:${socket.userId}`).emit("successmessage", payload);
       } catch (e) {
         socket.emit("custom-error", e);
       }
@@ -79,18 +102,12 @@ export class ChatEvents {
           newGroupMessageSchema,
           data,
         );
+
         const { group, message } = await this.chatService.sendGroupMessage(
           { content, groupId },
           socket.user as HUser,
         );
-        const participants = group.participants;
-        const sockets: string[] = [];
-        // for (const participant of participants) {
-        //   const socketId = await this.cacheService.getSockets({
-        //     userId: participant.toString(),
-        //   });
-        //   sockets.push(...socketId);
-        // }
+
         const payload = {
           id: message._id.toString(),
           chatId: groupId,
@@ -99,13 +116,10 @@ export class ChatEvents {
           text: content,
           createdAt: message.createdAt,
         };
-        // for the receivers
+
         socket.to(groupId).emit("newmessage", payload);
-        const mySockets = await this.cacheService.getSockets({
-          userId: socket.user?._id.toString() as string,
-        });
-        // for the sender
-        io.to(mySockets).emit("successmessage", payload);
+
+        io.to(`user:${socket.userId}`).emit("successmessage", payload);
       } catch (error) {
         socket.emit("custom-error", {
           message:
@@ -118,10 +132,96 @@ export class ChatEvents {
   }
 
   joinRoom(socket: ISocket, io: Server) {
-    socket.on("join_room", (data) => {
-      const { roomId } = data;
-      // join the room
-      socket.join(roomId);
+    socket.on("join_room", async (data) => {
+      try {
+        const { roomId } = data;
+        if (!roomId || typeof roomId !== "string") {
+          throw new exceptions.NotFoundException("Invalid room ID");
+        }
+        await this.validateGroupMembership(roomId, socket.user!._id.toString());
+        socket.join(roomId);
+      } catch (error) {
+        socket.emit("custom-error", {
+          message: "Could not join group room.",
+        });
+      }
+    });
+  }
+
+  groupTyping(socket: ISocket, io: Server) {
+    socket.on("group:typing", async (data) => {
+      try {
+        const { groupId } = data;
+        await this.validateGroupMembership(
+          groupId,
+          socket.user!._id.toString(),
+        );
+        if (!socket.rooms.has(groupId)) {
+          throw new exceptions.NotFoundException("Not joined to group room");
+        }
+        socket.to(groupId).emit("group:user_typing", {
+          groupId,
+          userId: socket.user!._id.toString(),
+          firstName: socket.user?.firstName,
+          lastName: socket.user?.lastName,
+        });
+      } catch (error) {
+        socket.emit("custom-error", {
+          message: "Could not update typing status.",
+        });
+      }
+    });
+  }
+
+  groupStopTyping(socket: ISocket, io: Server) {
+    socket.on("group:stop_typing", async (data) => {
+      try {
+        const { groupId } = data;
+        await this.validateGroupMembership(
+          groupId,
+          socket.user!._id.toString(),
+        );
+        if (!socket.rooms.has(groupId)) {
+          throw new exceptions.NotFoundException("Not joined to group room");
+        }
+        socket.to(groupId).emit("group:user_stop_typing", {
+          userId: socket.user!._id.toString(),
+        });
+      } catch (error) {
+        socket.emit("custom-error", {
+          message: "Could not update typing status.",
+        });
+      }
+    });
+  }
+
+  typing(socket: ISocket, io: Server) {
+    socket.on("typing", async (data) => {
+      try {
+        const { sendTo } = socketValidator(typingSchema, data);
+        const userId = socket.user?._id.toString();
+        const friend = await this.userRepo.findOne({
+          filter: {
+            _id: new Types.ObjectId(sendTo),
+            // must be a friend
+            friends: {
+              $elemMatch: { $eq: socket.user?._id },
+            },
+          },
+        });
+        if (!friend)
+          throw new exceptions.BadRequestException("Invalid friend id");
+
+        socket.to(`user:${sendTo}`).emit("user_typing", {
+          userId,
+          firstName: socket.user?.firstName,
+          lastName: socket.user?.lastName,
+        });
+      } catch (e) {
+        socket.emit("custom-error", {
+          message: "Could not update typing status.",
+        });
+      }
     });
   }
 }

@@ -154,6 +154,7 @@ class AuthService {
       user,
       event: enums.eventEnum.signup,
     });
+    
     return user;
   }
 

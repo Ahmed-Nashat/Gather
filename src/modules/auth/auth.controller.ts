@@ -38,6 +38,8 @@ authRouter.post(
         userData: req.body,
         file: null,
       });
+      const io = req.app.get("io");
+     
       return {
         status: 201,
         data: user,

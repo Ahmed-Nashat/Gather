@@ -15,11 +15,9 @@ import { NotFoundException } from "../../common/exceptions/application.exception
 export class RealTimeGateWay {
   private io: Server | null;
   private readonly tokenService: TokenService;
-  private readonly cacheService: services.CacheService;
   private readonly chatGateway: ChatGateway;
   constructor() {
     this.tokenService = tokenService;
-    this.cacheService = services.cacheService;
     this.chatGateway = chatGateway;
     this.io = null;
   }
@@ -37,14 +35,11 @@ export class RealTimeGateWay {
       });
       if (!user) return next(new NotFoundException("User not found"));
 
-      await this.cacheService.addSocketId({
-        userId: user._id.toString(),
-        socketId: socket.id,
-      });
-
       // instead of saving the user sockets in the redis
-      socket.join(socket.user!._id.toString());
       socket.user = user as HUser;
+      socket.userId = socket.user._id.toString();
+      const userId = socket.userId;
+      socket.join(`user:${userId}`);
       next();
     } catch (error) {
       next(error instanceof Error ? error : new Error("Authentication failed"));
@@ -62,6 +57,13 @@ export class RealTimeGateWay {
     io.use(this.auth);
     io.on("connection", async (socket: ISocket) => {
       this.chatGateway.registerEvent(socket, io);
+      this.chatGateway.disconnectEvent(socket, io);
+      const user = socket.user;
+      const userName = {
+        firstName: user?.firstName,
+        lastName: user?.lastName,
+      };
+      socket.emit("user_name", userName);
     });
     return io;
   }

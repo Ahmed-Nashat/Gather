@@ -7,6 +7,7 @@ import type { Request } from "express";
 import type { HUser } from "../../../database/index.js";
 import {
   GQLValidator,
+  type IPgginate,
   type IPost,
 } from "../../../common/index.js";
 import { listPostsSchema } from "./post.schema.js";
@@ -17,7 +18,7 @@ interface IListPostsType {
   meta: {
     count: number;
     totalPages: number;
-    currenPage: number;
+    currentPage: number;
     hasNextPage: boolean;
     hasPreviousPage: boolean;
   };

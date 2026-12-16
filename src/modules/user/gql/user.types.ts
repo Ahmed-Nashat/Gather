@@ -36,7 +36,7 @@ const GQLAccountPrivacyEnum = new GraphQLEnumType({
 export const oneUserType = new GraphQLObjectType({
   name: "oneUserType",
   fields: {
-    credintialsChangedAt: { type: GraphQLBoolean },
+    credintialsChangedAt: { type: GraphQLString },
     twoFactorEnabled: { type: GraphQLBoolean },
     phoneNumber: { type: GraphQLString },
     gender: { type: GQLGenderEnum },

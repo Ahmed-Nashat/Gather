@@ -11,7 +11,7 @@ export const helloSchema = (lang: languageEnum) =>
 export const newMessageSchema = (lang: languageEnum) =>
   z.object({
     content: z.string().min(5).max(5000),
-    sendTo: z.string(),
+    sendTo: generalFeilds.id(lang),
   });
 
 export const newGroupMessageSchema = (lang: languageEnum) =>
@@ -48,4 +48,9 @@ export const getGroupSchema = (lang: languageEnum) =>
       page: generalFeilds.page(lang),
       limit: generalFeilds.limit(lang),
     }),
+  });
+
+export const typingSchema = (lang: languageEnum) =>
+  z.object({
+    sendTo: generalFeilds.id(lang),
   });

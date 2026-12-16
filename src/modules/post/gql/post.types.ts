@@ -75,7 +75,7 @@ export const metaType = new GraphQLObjectType({
   name: "meta",
   fields: {
     count: { type: GraphQLInt },
-    totalPage: { type: GraphQLString },
+    totalPages: { type: GraphQLString },
     currentPage: { type: GraphQLString },
     hasNextPage: { type: GraphQLBoolean },
     hasPreviousPage: { type: GraphQLBoolean },
@@ -86,7 +86,7 @@ export const listPostsResponse = new GraphQLObjectType({
   name: "listPosts",
   fields: {
     message: { type: GraphQLString },
-    posts: { type: new GraphQLList(onePostType) },
+    data: { type: new GraphQLList(onePostType) },
     meta: { type: metaType },
   },
 });

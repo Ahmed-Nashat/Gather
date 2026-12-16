@@ -106,7 +106,7 @@ export default class BaseRepo<TRawDocType> {
       meta: {
         count,
         totalPages,
-        currenPage: page,
+        currentPage: page,
         hasNextPage,
         hasPreviousPage: page > 1,
       },

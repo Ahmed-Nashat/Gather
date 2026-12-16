@@ -4,6 +4,7 @@ import {
   cacheService,
   type CacheService,
 } from "../../../common/services/cache.service.js";
+import type { ISocket } from "../../../common/index.js";
 
 export class ChatGateway {
   private readonly chatEvents: ChatEvents;
@@ -18,16 +19,14 @@ export class ChatGateway {
     this.chatEvents.recieveMessage(socket, io);
     this.chatEvents.sendGroupMessage(socket, io);
     this.chatEvents.joinRoom(socket, io);
-    
+    this.chatEvents.groupStopTyping(socket, io);
+    this.chatEvents.groupTyping(socket, io);
+    this.chatEvents.typing(socket, io);
   }
 
-  disconnectEvent(socket: Socket, io: Server) {
+  disconnectEvent(socket: ISocket, io: Server) {
     socket.on("disconnect", async (data) => {
-      const userId = socket.data.user?._id.toString() as string;
-      await this.cacheService.removeSocketId({
-        userId,
-        socketId: socket.id,
-      });
+      const userId = socket.user!._id.toString() as string;
     });
   }
 }

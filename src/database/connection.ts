@@ -8,7 +8,7 @@ export default async () => {
     throw new Error("DB_URI is missing");
   }
   await mongoose.connect(db_uri);
-  console.info(`DB connected: ${mongoose.connection.name}`);
+  console.info("DB connected: Gather");
   await redisConnection();
 };
 
