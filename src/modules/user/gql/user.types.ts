@@ -69,3 +69,11 @@ export const getUserByIdResponse = new GraphQLObjectType({
     user: { type: oneUserType },
   },
 });
+
+export const updateUserProfileResponse = new GraphQLObjectType({
+  name: "UpdateUserProfileResponse",
+  fields: {
+    message: { type: GraphQLString },
+    user: { type: oneUserType },
+  },
+});
