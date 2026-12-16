@@ -1,9 +1,5 @@
 import { Types } from "mongoose";
-import {
-  enums,
-  userRepo,
-  type UserRepo,
-} from "../../../common/index.js";
+import { enums, userRepo, type UserRepo } from "../../../common/index.js";
 import { GraphQLError } from "graphql";
 import { GQLAuthorization } from "../../../common/middleware/authorization.js";
 import type { HUser } from "../../../database/index.js";
@@ -21,6 +17,11 @@ export class UserResolver {
     { user: thisUser }: { user: HUser },
   ) => {
     GQLAuthorization([enums.roleEnum.admin], thisUser as HUser);
+    if (!Types.ObjectId.isValid(id)) {
+      throw new GraphQLError("Invalid user ID", {
+        extensions: { code: "BAD_USER_INPUT" },
+      });
+    }
     const user = await this.userRepo.findById({
       id: new Types.ObjectId(id),
     });

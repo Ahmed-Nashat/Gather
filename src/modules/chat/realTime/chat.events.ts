@@ -69,7 +69,7 @@ export class ChatEvents {
   }
 
   recieveMessage(socket: ISocket, io: Server) {
-    socket.on("sendMessage", async (data) => {
+    socket.on("send_message", async (data) => {
       try {
         const { sendTo, content } = socketValidator(newMessageSchema, data);
         const message = await this.chatService.sendMessage({
@@ -87,7 +87,7 @@ export class ChatEvents {
           createdAt: message.createdAt,
         };
 
-        socket.to(`user:${sendTo}`).emit("newmessage", payload);
+        socket.to(`user:${sendTo}`).emit("new_message", payload);
         io.to(`user:${socket.userId}`).emit("successmessage", payload);
       } catch (e) {
         socket.emit("custom-error", e);
@@ -117,7 +117,7 @@ export class ChatEvents {
           createdAt: message.createdAt,
         };
 
-        socket.to(groupId).emit("newmessage", payload);
+        socket.to(groupId).emit("new_message", payload);
 
         io.to(`user:${socket.userId}`).emit("successmessage", payload);
       } catch (error) {

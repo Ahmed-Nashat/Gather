@@ -37,8 +37,8 @@ export class RealTimeGateWay {
 
       // instead of saving the user sockets in the redis
       socket.user = user as HUser;
-      socket.userId = socket.user._id.toString();
-      const userId = socket.userId;
+      socket.data.userId = socket.user._id.toString();
+      const userId = socket.data.userId;
       socket.join(`user:${userId}`);
       next();
     } catch (error) {

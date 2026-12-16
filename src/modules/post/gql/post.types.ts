@@ -19,7 +19,7 @@ const GQLAvailabliityEnum = new GraphQLEnumType({
 });
 
 // cause we make populate
-const selectUserType = new GraphQLObjectType({
+export const selectUserType = new GraphQLObjectType({
   name: "selectUserType",
   fields: {
     firstName: { type: GraphQLString },
@@ -75,8 +75,8 @@ export const metaType = new GraphQLObjectType({
   name: "meta",
   fields: {
     count: { type: GraphQLInt },
-    totalPages: { type: GraphQLString },
-    currentPage: { type: GraphQLString },
+    totalPages: { type: GraphQLInt },
+    currentPage: { type: GraphQLInt },
     hasNextPage: { type: GraphQLBoolean },
     hasPreviousPage: { type: GraphQLBoolean },
   },

@@ -1,4 +1,4 @@
-import { GraphQLID, GraphQLInt, GraphQLNonNull } from "graphql";
+import { GraphQLInt } from "graphql";
 
 export const listPostsArgs = {
   limit: {
