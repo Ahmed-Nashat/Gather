@@ -1,7 +1,7 @@
 {
   "name": "gather",
   "version": "1.0.0",
-  "description": "",
+  "description": "Social media backend with REST and GraphQL APIs, authenticated Socket.IO chat, MongoDB, Redis, Amazon S3 media storage, and Firebase notifications.",
   "main": "dist/main.js",
   "scripts": {
     "start:dev": "concurrently -k \"tsc --watch\" \"cross-env NODE_ENV=development node --watch dist/main.js\" "
