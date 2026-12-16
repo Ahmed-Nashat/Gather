@@ -88,7 +88,7 @@ export class ChatEvents {
         };
 
         socket.to(`user:${sendTo}`).emit("new_message", payload);
-        io.to(`user:${socket.userId}`).emit("successmessage", payload);
+        io.to(`user:${socket.data.userId}`).emit("successmessage", payload);
       } catch (e) {
         socket.emit("custom-error", e);
       }
@@ -119,7 +119,7 @@ export class ChatEvents {
 
         socket.to(groupId).emit("new_message", payload);
 
-        io.to(`user:${socket.userId}`).emit("successmessage", payload);
+        io.to(`user:${socket.data.userId}`).emit("successmessage", payload);
       } catch (error) {
         socket.emit("custom-error", {
           message:

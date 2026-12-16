@@ -301,7 +301,7 @@ function connectSocket() {
     $("#profile-status").textContent = "Connection error";
   });
   socket.on("successmessage", (data) => receiveMessage(data, true));
-  socket.on("newmessage", (data) => receiveMessage(data, false));
+  socket.on("new_message", (data) => receiveMessage(data, false));
   socket.on("custom-error", (error) => {
     $("#chat-notice").textContent =
       error?.message || "Could not send the message.";
@@ -375,7 +375,7 @@ function sendMessage(sendTo, type) {
         content,
         sendTo,
       };
-      socket.emit("sendMessage", data);
+      socket.emit("send_message", data);
     } else if (type === "group") {
       if (content.length < 5 || content.length > 5000) {
         $("#chat-notice").textContent =

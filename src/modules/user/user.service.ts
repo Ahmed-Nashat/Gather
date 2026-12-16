@@ -15,6 +15,7 @@ import {
 import { userModel, type HUser } from "../../database/index.js";
 import { hash } from "../../common/security/hashing.js";
 import { encrypting } from "../../common/security/encrypting.js";
+import { authHelpers } from "../auth/auth.helper.js";
 import { log } from "console";
 
 interface IGetFriendsRequestType {
@@ -205,9 +206,13 @@ export class UserService {
     }
 
     // provide only the provided & valid data
-    const updateData = Object.fromEntries(
+    const updateData: Partial<IUser> = Object.fromEntries(
       Object.entries(providedData).filter(([, value]) => value !== undefined),
     );
+
+    if (providedData.password !== undefined) {
+      updateData.credintialsChangedAt = Math.ceil(Date.now() / 1000);
+    }
 
     // update account privacy
     updatedUser = await this.userRepo.findOneAndUpdate({
@@ -216,8 +221,11 @@ export class UserService {
       },
       update: {
         $set: updateData,
-        credintialsChangedAt: new Date(),
       },
+    });
+
+    await services.cacheService.del({
+      key: [authHelpers.getUserKey(user._id.toString())],
     });
 
     if (userData.accountPrivacy !== enums.accountPrivacyEnum.public)
