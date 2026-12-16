@@ -5,6 +5,6 @@ import type { languageEnum } from "../../../common/enum/language.enum.js";
 export const listChatSchema = (lang: languageEnum) =>
   z.strictObject({
     friendId: generalFeilds.id(lang),
-    page: z.coerce.number().min(1).optional(),
-    limit: z.coerce.number().min(1).optional(),
+    page: z.number().int().min(1).default(1),
+    limit: z.number().int().min(1).default(10),
   });
