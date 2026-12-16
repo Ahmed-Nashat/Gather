@@ -1,5 +1,5 @@
 {
-  "name": "socialmedia_project",
+  "name": "gather",
   "version": "1.0.0",
   "description": "",
   "main": "dist/main.js",
@@ -8,16 +8,16 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Ahmed-Nashat/SocialMedia_App.git"
+    "url": "git+https://github.com/Ahmed-Nashat/Gather.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/Ahmed-Nashat/SocialMedia_App/issues"
+    "url": "https://github.com/Ahmed-Nashat/Gather/issues"
   },
-  "homepage": "https://github.com/Ahmed-Nashat/SocialMedia_App#readme",
+  "homepage": "https://github.com/Ahmed-Nashat/Gather#readme",
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
     "@types/cors": "^2.8.19",
