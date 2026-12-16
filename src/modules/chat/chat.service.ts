@@ -48,6 +48,7 @@ export class ChatService {
         participants: {
           $all: [user._id, objectFriendId],
         },
+        type: chatTypeEnum.ovo,
       },
     });
     if (!chat) throw new exceptions.NotFoundException("Chat not found");
