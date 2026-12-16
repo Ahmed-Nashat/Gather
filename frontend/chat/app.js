@@ -59,6 +59,18 @@ const typingTimers = new Map();
 let typingTimeout = null;
 let isTyping = false;
 const presence = new Map();
+let showPreviews = true;
+try { showPreviews = localStorage.getItem("gather-show-previews") !== "false"; } catch {}
+function setConnection(text, state = "pending") {
+  $("#profile-status").textContent = text;
+  $("#connection-status").textContent = text;
+  $("#connection-status").dataset.state = state;
+}
+function chatIsVisible(chat) {
+  return selectedId === chat.id && selectedType === chat.type && !document.hidden
+    && $("#app-view").classList.contains("chat-open")
+    && !document.querySelector("dialog[open]");
+}
 
 function renderPresenceStatus() {
   const subtitle = $("#chat-subtitle");
@@ -161,7 +173,7 @@ async function getUserData() {
         userFriends
           .map((friend) => {
             if (typeof friend === "string")
-              return { id: friend, name: `Friend ? ${friend.slice(-6)}` };
+              return { id: friend, name: `Friend ${friend.slice(-6)}` };
             if (!friend || typeof friend !== "object") return null;
             const id = friend.id ?? friend._id;
             if (!id) return null;
@@ -170,7 +182,7 @@ async function getUserData() {
               name:
                 friend.name ||
                 [friend.firstName, friend.lastName].filter(Boolean).join(" ") ||
-                `Friend ? ${String(id).slice(-6)}`,
+                `Friend ${String(id).slice(-6)}`,
             };
           })
           .filter(Boolean),
@@ -248,11 +260,12 @@ function activeChat() {
 function connectSocket() {
   if (typeof window.io !== "function") {
     $("#profile-status").textContent = "Socket.IO client unavailable";
+    setConnection("Chat connection unavailable. Reload to retry.", "error");
     return;
   }
   socket = window.io(session.base, { auth: { token: session.token } });
   socket.on("connect", () => {
-    $("#profile-status").textContent = "Connected";
+    setConnection("Connected", "online");
     groups.forEach((group) => {
       socket.emit("join_room", { roomId: group.id });
     });
@@ -288,7 +301,7 @@ function connectSocket() {
     }, 1500);
   });
   socket.on("disconnect", () => {
-    $("#profile-status").textContent = "Disconnected";
+    setConnection("Disconnected. Reconnecting...", "error");
     typingUsers.clear();
     typingTimers.forEach(clearTimeout);
     typingTimers.clear();
@@ -298,7 +311,7 @@ function connectSocket() {
     renderPresenceStatus();
   });
   socket.on("connect_error", () => {
-    $("#profile-status").textContent = "Connection error";
+    setConnection("Cannot connect. Retrying...", "error");
   });
   socket.on("successmessage", (data) => receiveMessage(data, true));
   socket.on("new_message", (data) => receiveMessage(data, false));
@@ -322,11 +335,14 @@ function receiveMessage(data, mine) {
 
   const date = new Date(data.createdAt);
 
+  if (!mine && !chatIsVisible(friend)) friend.unread = (friend.unread || 0) + 1;
   friend.chatId = data.chatId;
   friend.messages.push({
     id: data.id,
     text: data.text,
+    senderId: String(data.senderId || ""),
     mine,
+    status: mine ? "Sent" : "",
     timestamp: date.valueOf() || 0,
     time: Number.isNaN(date.valueOf())
       ? ""
@@ -351,6 +367,8 @@ function sendMessage(sendTo, type) {
     chat.messages.push({
       text: content,
       mine: true,
+      timestamp: Date.now(),
+      status: "Saved locally",
       time: new Intl.DateTimeFormat(undefined, {
         hour: "numeric",
         minute: "2-digit",
@@ -360,7 +378,7 @@ function sendMessage(sendTo, type) {
       localStorage.setItem(storageKey, JSON.stringify(friends));
     } catch {
       $("#chat-notice").textContent =
-        "Demo mode ? Browser storage is unavailable; messages will disappear when you leave.";
+        "Demo mode - Browser storage is unavailable; messages will disappear when you leave.";
     }
     renderFriends();
     renderMessages();
@@ -370,6 +388,7 @@ function sendMessage(sendTo, type) {
         "Socket disconnected. Message was not sent.";
       return;
     }
+    $("#chat-notice").textContent = "";
     if (type === "ovo") {
       const data = {
         content,
@@ -431,9 +450,7 @@ function showApp() {
   $("#login-view").classList.add("hidden");
   $("#app-view").classList.remove("hidden");
   $("#profile-name").textContent = demo ? "Test account" : session.email;
-  $("#profile-status").textContent = demo
-    ? "Sample conversations"
-    : "Signed in";
+  setConnection(demo ? "Demo mode - local messages" : "Connecting...", demo ? "demo" : "pending");
   if (session && !demo) {
     session.profileRequest = getUserData();
     loadGroups(session);
@@ -444,10 +461,12 @@ function renderFriends() {
   const list = $("#friends");
   list.replaceChildren();
   $("#friend-count").textContent = friends.length + groups.length;
+  $("#retry-chats").classList.toggle("hidden", demo || (friendsStatus !== "error" && groupsStatus !== "error"));
   const search = $("#search").value.trim().toLowerCase();
   const matchesSearch = (chat) => chat.name.toLowerCase().includes(search);
-  const visibleFriends = friends.filter(matchesSearch);
-  const visibleGroups = groups.filter(matchesSearch);
+  const byRecent = (a, b) => (b.messages.at(-1)?.timestamp || 0) - (a.messages.at(-1)?.timestamp || 0);
+  const visibleFriends = friends.filter(matchesSearch).sort(byRecent);
+  const visibleGroups = groups.filter(matchesSearch).sort(byRecent);
   if (visibleFriends.length) {
     visibleFriends.forEach((friend) => list.append(renderChatRow(friend)));
   } else {
@@ -496,7 +515,7 @@ function renderChatRow(friend) {
   const avatar = document.createElement("span");
   avatar.className = "avatar";
   displayAvatar(avatar, friend.image, friend.initials);
-  avatar.style.background = friend.color;
+  avatar.style.background = "var(--avatar-background)";
   const details = document.createElement("span");
   details.className = "friend-text";
   const name = document.createElement("strong");
@@ -510,7 +529,7 @@ function renderChatRow(friend) {
   }
   const preview = document.createElement("small");
   const last = friend.messages.at(-1);
-  preview.textContent = last
+  preview.textContent = !showPreviews ? "Message preview hidden" : last
     ? `${last.mine ? "You: " : ""}${last.text}`
     : friend.type === "group"
       ? "Group chat"
@@ -519,7 +538,18 @@ function renderChatRow(friend) {
   const time = document.createElement("span");
   time.className = "friend-time";
   time.textContent = last?.time || "";
-  button.append(avatar, details, time);
+  button.setAttribute("aria-pressed", String(friend.id === selectedId && friend.type === selectedType));
+  const meta = document.createElement("span");
+  meta.className = "friend-meta";
+  meta.append(time);
+  if (friend.unread) {
+    const badge = document.createElement("span");
+    badge.className = "unread-badge";
+    badge.textContent = friend.unread > 99 ? "99+" : String(friend.unread);
+    badge.setAttribute("aria-label", `${friend.unread} unread messages`);
+    meta.append(badge);
+  }
+  button.append(avatar, details, meta);
   button.addEventListener("click", () =>
     friend.type === "group"
       ? showGroupChat(friend.id)
@@ -530,6 +560,7 @@ function renderChatRow(friend) {
 function selectFriend(id, type = "user") {
   const friend = (type === "group" ? groups : friends).find((f) => f.id === id);
   if (!friend) return;
+  friend.unread = 0;
   selectedId = id;
   selectedType = type;
   $("#empty-chat").classList.add("hidden");
@@ -539,7 +570,9 @@ function selectFriend(id, type = "user") {
   clearTimeout(typingTimeout);
   renderPresenceStatus();
   displayAvatar($("#chat-avatar"), friend.image, friend.initials);
-  $("#chat-avatar").style.background = friend.color;
+  $("#chat-avatar").style.background = "var(--avatar-background)";
+  $("#retry-history").classList.add("hidden");
+  $("#messages").setAttribute("aria-busy", "false");
   $("#chat-notice").textContent = demo
     ? "Demo mode · Messages stay in this browser and are not sent to anyone."
     : "";
@@ -555,7 +588,9 @@ async function loadChat(friend, page) {
   const requestId = ++chatRequest;
   const isGroup = friend.type === "group";
   const notice = $("#chat-notice");
-  notice.textContent = "Loading conversation?";
+  notice.textContent = "Loading conversation...";
+  $("#messages").setAttribute("aria-busy", "true");
+  $("#retry-history").classList.add("hidden");
   try {
     const params = new URLSearchParams({
       page: String(page),
@@ -609,11 +644,14 @@ async function loadChat(friend, page) {
           : (sender ?? ""),
       );
       const date = new Date(message.createdAt);
+      const mine = Boolean(currentUserId && senderId === currentUserId);
       return {
         id: String(message._id ?? message.id ?? ""),
         text:
           message.content || (message.attachments?.length ? "Attachment" : ""),
-        mine: Boolean(currentUserId && senderId === currentUserId),
+        senderId,
+        mine,
+        status: mine ? "Sent" : "",
         timestamp: date.valueOf() || 0,
         time: Number.isNaN(date.valueOf())
           ? ""
@@ -629,7 +667,7 @@ async function loadChat(friend, page) {
     friend.messages = combined.filter(
       (message) => !message.id || (!ids.has(message.id) && ids.add(message.id)),
     );
-    if (isGroup) {
+    {
       friend.messages.sort(
         (a, b) =>
           (a.timestamp ?? 0) - (b.timestamp ?? 0) ||
@@ -657,6 +695,9 @@ async function loadChat(friend, page) {
       error instanceof TypeError
         ? "Could not reach the backend to load this conversation."
         : error.message;
+    $("#retry-history").classList.remove("hidden");
+  } finally {
+    if (requestId === chatRequest) $("#messages").setAttribute("aria-busy", "false");
   }
 }
 function renderMessages() {
@@ -664,10 +705,6 @@ function renderMessages() {
   if (!friend) return;
   const container = $("#messages");
   container.replaceChildren();
-  const day = document.createElement("div");
-  day.className = "day-label";
-  day.textContent = "YOUR CONVERSATION ✦";
-  container.append(day);
   if (!demo && friend.hasNextPage) {
     const more = document.createElement("button");
     more.type = "button";
@@ -675,21 +712,55 @@ function renderMessages() {
     more.textContent = "Load more messages";
     more.addEventListener("click", () => {
       more.disabled = true;
+      const oldHeight = container.scrollHeight;
+      const oldTop = container.scrollTop;
       loadChat(friend, friend.page + 1).finally(() => {
         more.disabled = false;
+        if (activeChat() === friend) container.scrollTop = oldTop + container.scrollHeight - oldHeight;
       });
     });
     container.append(more);
   }
-  friend.messages.forEach((message) => {
+  if (!friend.messages.length) {
+    const empty = document.createElement("p");
+    empty.className = "history-empty";
+    empty.textContent = "Say hello. Your conversation starts here.";
+    container.append(empty);
+  }
+  let previousDay = null;
+  friend.messages.forEach((message, index) => {
+    const date = message.timestamp ? new Date(message.timestamp) : null;
+    const valid = date && !Number.isNaN(date.valueOf());
+    const key = valid ? date.toDateString() : message.time === "Yesterday" ? "Yesterday" : "Conversation";
+    if (key !== previousDay) {
+      const day = document.createElement("div");
+      day.className = "day-label";
+      const today = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+      day.textContent = key === today.toDateString() ? "Today"
+        : key === yesterday.toDateString() ? "Yesterday"
+        : valid ? new Intl.DateTimeFormat(undefined, {month:"short", day:"numeric", year:"numeric"}).format(date) : key;
+      container.append(day);
+      previousDay = key;
+    }
+    const next = friend.messages[index + 1];
+    const grouped = valid && next?.timestamp && next.mine === message.mine && next.senderId === message.senderId
+      && next.timestamp >= message.timestamp && next.timestamp - message.timestamp < 300000
+      && new Date(next.timestamp).toDateString() === key;
     const item = document.createElement("div");
-    item.className = `message${message.mine ? " mine" : ""}`;
+    item.className = `message${message.mine ? " mine" : ""}${grouped ? " grouped" : ""}`;
     const bubble = document.createElement("div");
     bubble.className = "bubble";
     bubble.textContent = message.text;
-    const time = document.createElement("time");
-    time.textContent = message.time;
-    item.append(bubble, time);
+    item.append(bubble);
+    if (!grouped) {
+      const time = document.createElement("time");
+      if (valid) time.dateTime = date.toISOString();
+      const status = message.mine ? demo ? "Saved locally" : message.status || (message.id ? "Sent" : "") : "";
+      time.textContent = [valid ? new Intl.DateTimeFormat(undefined, {hour:"numeric", minute:"2-digit"}).format(date) : message.time, status].filter(Boolean).join(" · ");
+      item.append(time);
+    }
     container.append(item);
   });
   container.scrollTop = container.scrollHeight;
@@ -699,7 +770,7 @@ $("#demo-button").addEventListener("click", () => {
   session = null;
   selectedId = null;
   friendsStatus = "loaded";
-  friends = loadDemo();
+  friends = loadDemo().map(friend => normalizeChat(friend, "user"));
   groups = [];
   showApp();
 });
@@ -709,6 +780,9 @@ $("#login-form").addEventListener("submit", async (event) => {
   const error = $("#login-error");
   error.textContent = "";
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  const originalLabel = button.innerHTML;
+  button.textContent = "Signing in...";
   try {
     const email = $("#email").value.trim();
     const base = $("#api-url").value.trim().replace(/\/+$/, "");
@@ -758,6 +832,8 @@ $("#login-form").addEventListener("submit", async (event) => {
         : err.message;
   } finally {
     button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button.innerHTML = originalLabel;
   }
 });
 $("#toggle-password").addEventListener("click", (event) => {
@@ -847,7 +923,7 @@ async function restoreSession() {
     loginButton.disabled = true;
     demoButton.disabled = true;
     try {
-      $("#login-error").textContent = "Restoring your session?";
+      $("#login-error").textContent = "Restoring your session...";
       const response = await fetch(`${saved.base}/auth/refreshToken`, {
         headers: { Authorization: `Bearer ${saved.refreshToken}` },
       });
@@ -889,3 +965,38 @@ async function restoreSession() {
   }
 }
 restoreSession();
+
+$("#api-url").addEventListener("invalid", () => { $(".connection-settings").open = true; });
+$(".rail-brand").addEventListener("click", (event) => { event.preventDefault(); $("#nav-messages").click(); });
+$("#nav-messages").addEventListener("click", () => {
+  $("#app-view").classList.remove("chat-open");
+  $("#search").focus();
+});
+$("#nav-profile").addEventListener("click", () => {
+  $("#account-name").textContent = $("#profile-name").textContent;
+  $("#account-email").textContent = demo ? "Demo account" : session?.email || "Not signed in";
+  $("#account-connection").textContent = $("#connection-status").textContent;
+  $("#profile-dialog").showModal();
+});
+$("#nav-settings").addEventListener("click", () => $("#settings-dialog").showModal());
+$("#show-previews").checked = showPreviews;
+$("#show-previews").addEventListener("change", (event) => {
+  showPreviews = event.target.checked;
+  try { localStorage.setItem("gather-show-previews", String(showPreviews)); } catch {}
+  renderFriends();
+});
+$("#retry-chats").addEventListener("click", () => {
+  if (!session) return;
+  friendsStatus = "loading";
+  session.profileRequest = getUserData();
+  loadGroups(session);
+  renderFriends();
+});
+$("#retry-history").addEventListener("click", () => { const chat = activeChat(); if (chat) loadChat(chat, chat.page || 1); });
+function markVisibleRead() {
+  const chat = activeChat();
+  if (chat && chatIsVisible(chat) && chat.unread) { chat.unread = 0; renderFriends(); }
+}
+document.addEventListener("visibilitychange", markVisibleRead);
+window.addEventListener("focus", markVisibleRead);
+document.querySelectorAll("dialog").forEach(dialog => dialog.addEventListener("close", markVisibleRead));
