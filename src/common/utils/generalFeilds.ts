@@ -29,6 +29,18 @@ export const generalFeilds = {
       .regex(/^[A-Za-z]{3,20}\s[A-Za-z]{3,20}$/, {
         error: getErrorMessage(lang, "name.twoNames"),
       }),
+  firstName: (lang: enums.languageEnum) =>
+    z
+      .string({ error: getErrorMessage(lang, "name.invalidName") })
+      .regex(/^[A-Za-z]{3,20}$/, {
+        error: getErrorMessage(lang, "name.twoNames"),
+      }),
+  lastName: (lang: enums.languageEnum) =>
+    z
+      .string({ error: getErrorMessage(lang, "name.invalidName") })
+      .regex(/^[A-Za-z]{3,20}$/, {
+        error: getErrorMessage(lang, "name.twoNames"),
+      }),
   DOB: (lang: enums.languageEnum) => z.string(),
   scores: (lang: enums.languageEnum) =>
     z.array(z.number()).nonempty().optional(),

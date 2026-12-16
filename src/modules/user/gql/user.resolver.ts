@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 import { enums, userRepo, type UserRepo } from "../../../common/index.js";
-import { GraphQLError } from "graphql";
+import { assertArgument, GraphQLError } from "graphql";
 import { GQLAuthorization } from "../../../common/middleware/authorization.js";
 import type { HUser } from "../../../database/index.js";
 
@@ -31,6 +31,8 @@ export class UserResolver {
       user,
     };
   };
+
+  updateUserProfile = async () => {};
 }
 
 export const userResolver = new UserResolver();
