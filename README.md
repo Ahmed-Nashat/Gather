@@ -88,66 +88,6 @@ frontend/
   index.html              Separate Firebase notification tester
 ```
 
-## Local setup
-
-### 1. Install dependencies
-
-Use Node.js and npm versions compatible with the dependencies in `package.json`, with MongoDB and Redis available locally or through hosted services.
-
-```sh
-git clone https://github.com/Ahmed-Nashat/Gather.git
-cd Gather
-npm install
-```
-
-The development script invokes `tsc`. If TypeScript is not already available in your environment, install it locally:
-
-```sh
-npm install --save-dev typescript
-```
-
-### 2. Configure the environment
-
-Copy `.env.example` to `.env` and fill in the values. The application loads `.env.<NODE_ENV>` when that file exists, otherwise `.env`.
-
-| Variables | Purpose |
-| --- | --- |
-| `DB_URI`, `REDIS_URI` | Database and Redis connections |
-| `USER_ACCESS_SECRET_KEY`, `USER_REFRESH_SECRET_KEY` | User token signing secrets |
-| `ADMIN_ACCESS_SECRET_KEY`, `ADMIN_REFRESH_SECRET_KEY` | Admin token signing secrets |
-| `ACCESS_EX`, `REFRESH_EX` | Numeric token lifetimes in seconds |
-| `HASH_SALT` | bcrypt hashing rounds |
-| `ENC_ALGO`, `KEY`, `IV_LENGTH` | Compatible cipher algorithm, hexadecimal key, and IV length |
-| `APP_EMAIL`, `APP_PASSWORD` | Gmail sender account and application password |
-| `GOOGLE_CLIENT_ID` | Audience for Google ID-token verification |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_BUCKET_NAME` | S3 configuration |
-| `MAX_RETRIES`, `MAX_SEND_RETRIES` | Authentication / OTP attempt and resend limits |
-
-The example environment file is incomplete: add `HASH_SALT`, the AWS variables, and `MAX_RETRIES` listed above. The authentication code reads `MAX_RETRIES`, rather than the example's `MAX_OTP_RETRIES`.
-
-The active notification service loads a Firebase Admin service-account file named `firebase.json` from the project root during startup. Supply that local file before starting the backend. The separate Application Default Credentials helper is not the initialization path currently used by that service. Keep credentials outside version control.
-
-The backend currently listens on port **3000**. Setting `PORT` does not change the hardcoded listener. Socket.IO currently allows the chat origin **http://localhost:5501**; update the gateway configuration for a different frontend origin.
-
-### 3. Compile and run
-
-```sh
-npx tsc
-npm run start:dev
-```
-
-The initial compilation creates `dist/main.js`. The development command then runs the TypeScript watcher and Node's watch mode together.
-
-### 4. Open the chat client
-
-In another terminal, from the project root:
-
-```sh
-python -m http.server 5501 --directory frontend/chat
-```
-
-Open **http://localhost:5501**. Use an existing account, or choose **Explore the demo** to try the interface without a backend. Demo messages are local sample data.
-
 The chat client uses REST for authentication, profiles, group lists, and history. It uses Socket.IO for live communication. It does not currently call GraphQL. The browser loads fonts and the Socket.IO client from external services.
 
 ## GraphQL API
