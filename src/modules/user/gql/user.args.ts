@@ -1,4 +1,9 @@
-import { GraphQLID, GraphQLNonNull, GraphQLString } from "graphql";
+import {
+  GraphQLID,
+  GraphQLNonNull,
+  GraphQLObjectType,
+  GraphQLString,
+} from "graphql";
 
 export const getUserByIdArgs = {
   id: {
@@ -6,8 +11,20 @@ export const getUserByIdArgs = {
   },
 };
 
-export const updateUserProfile = {
-  image: {
-    type: GraphQLString,
+const updateUserProfileInput = new GraphQLObjectType({
+  name: "updateUserProfileInput ",
+  fields: {
+    image: { type: GraphQLString },
+    firstName: { type: GraphQLString },
+    lastName: { type: GraphQLString },
+    password: { type: GraphQLString },
+    cPassword: { type: GraphQLString },
+    phoneNumber: { type: GraphQLString },
+  },
+});
+
+export const updateUserProfileArgs = {
+  input: {
+    type: new GraphQLNonNull(updateUserProfileInput),
   },
 };
