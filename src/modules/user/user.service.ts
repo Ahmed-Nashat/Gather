@@ -10,8 +10,11 @@ import {
   type UserRepo,
   type FreindsRequestRepo,
   type IFreindsRequest,
+  type IUser,
 } from "../../common/index.js";
 import { userModel, type HUser } from "../../database/index.js";
+import { hash } from "../../common/security/hashing.js";
+import { encrypting } from "../../common/security/encrypting.js";
 
 interface IGetFriendsRequestType {
   meta: {
@@ -173,23 +176,51 @@ class UserService {
       firstName?: string;
       lastName?: string;
       accountPrivacy?: enums.accountPrivacyEnum;
+      password?: string;
+      cPassword?: string;
+      phoneNumber?: string;
+      image?: string;
     };
-  }): Promise<String | Types.ObjectId[] | undefined> {
-    const account = await this.userRepo.findById({
-      id: user._id,
+  }): Promise<IUser | null> {
+    const account = await this.userRepo.findOne({
+      filter: {
+        _id: user._id,
+      },
     });
     if (!account) throw new exceptions.NotFoundException("User not found");
     const pendingRequestIds = account.pendingRequests;
 
+    const { cPassword, ...providedData } = userData;
+
+    if (providedData.password !== undefined) {
+      if (cPassword !== providedData.password) {
+        throw new exceptions.BadRequestException("Passwords don't match");
+      }
+      providedData.password = await hash(providedData.password);
+    }
+    if (providedData.phoneNumber) {
+      providedData.phoneNumber = encrypting(providedData.phoneNumber);
+    }
+
+    // provide only the provided & valid data
+    const updateData = Object.fromEntries(
+      Object.entries(providedData).filter(([, value]) => value !== undefined),
+    );
+
     // update account privacy
-    await this.userRepo.findOneAndUpdate({
+    const updatedUser = await this.userRepo.findOneAndUpdate({
       filter: {
         _id: user!._id,
       },
-      update: userData,
+      update: {
+        $set: {
+          updateData,
+        },
+      },
     });
 
-    if (userData.accountPrivacy !== enums.accountPrivacyEnum.public) return;
+    if (userData.accountPrivacy !== enums.accountPrivacyEnum.public)
+      return updatedUser;
 
     // update the current user
     await this.userRepo.updateOne({
@@ -229,7 +260,7 @@ class UserService {
         },
       },
     });
-    return account.pendingRequests;
+    return updatedUser;
   }
 
   async adminUpdate({
